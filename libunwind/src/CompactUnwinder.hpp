@@ -271,6 +271,12 @@ public:
 private:
   typename A::pint_t pint_t;
 
+  // Swift's Darwin async-frame marker belongs to the saved register value,
+  // not to the stack address. Preserve the raw register for public inspection.
+  static _LIBUNWIND_HIDDEN uint64_t frameAddress(const Registers_x86_64 &registers) {
+    return registers.getRBP() & ~(UINT64_C(1) << 60);
+  }
+
   static void frameUnwind(A &addressSpace, Registers_x86_64 &registers);
   static void framelessUnwind(A &addressSpace, uint64_t returnAddressLocation,
                               Registers_x86_64 &registers);
@@ -310,7 +316,7 @@ int CompactUnwinder_x86_64<A>::stepWithCompactEncodingRBPFrame(
   uint32_t savedRegistersLocations =
       EXTRACT_BITS(compactEncoding, UNWIND_X86_64_RBP_FRAME_REGISTERS);
 
-  uint64_t savedRegisters = registers.getRBP() - 8 * savedRegistersOffset;
+  uint64_t savedRegisters = frameAddress(registers) - 8 * savedRegistersOffset;
   for (int i = 0; i < 5; ++i) {
     switch (savedRegistersLocations & 0x7) {
     case UNWIND_X86_64_REG_NONE:
@@ -467,7 +473,7 @@ int CompactUnwinder_x86_64<A>::stepWithCompactEncodingFrameless(
 template <typename A>
 void CompactUnwinder_x86_64<A>::frameUnwind(A &addressSpace,
                                             Registers_x86_64 &registers) {
-  uint64_t rbp = registers.getRBP();
+  uint64_t rbp = frameAddress(registers);
   // ebp points to old ebp
   registers.setRBP(addressSpace.get64(rbp));
   // old esp is ebp less saved ebp and return address
