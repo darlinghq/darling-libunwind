@@ -556,6 +556,10 @@ DEFINE_LIBUNWIND_FUNCTION(__unw_getcontext)
 
 #elif defined(__ppc__)
 
+// the commpage byte that is nonzero where AltiVec exists (_COMM_PAGE_ALTIVEC of machine/cpu_capabilities.h, which
+// is a private header)
+#define UNW_COMM_PAGE_ALTIVEC (-8*4096+0x24)
+
 //
 // extern int unw_getcontext(unw_context_t* thread_state)
 //
@@ -598,8 +602,13 @@ DEFINE_LIBUNWIND_FUNCTION(__unw_getcontext)
   stw     %r30,128(%r3)
   stw     %r31,132(%r3)
 
-  // save VRSave register
+  // save VRSave register; only a CPU with AltiVec has one (the commpage tells), otherwise it is saved as 0
+  lbz     %r5, UNW_COMM_PAGE_ALTIVEC(0)
+  li      %r0, 0
+  cmpwi   %r5, 0
+  beq     Lunw_save_novrsave
   mfspr   %r0, 256
+Lunw_save_novrsave:
   stw     %r0, 156(%r3)
   // save CR registers
   mfcr    %r0
@@ -643,7 +652,11 @@ DEFINE_LIBUNWIND_FUNCTION(__unw_getcontext)
   stfd    %f31,408(%r3)
 
 
-  // save vector registers
+  // save vector registers (not on a CPU without AltiVec)
+
+  lbz     %r5, UNW_COMM_PAGE_ALTIVEC(0)
+  cmpwi   %r5, 0
+  beq     Lunw_save_novec
 
   subi    %r4, %r1, 16
   rlwinm  %r4, %r4, 0, 0, 27  // mask low 4-bits
@@ -692,6 +705,8 @@ DEFINE_LIBUNWIND_FUNCTION(__unw_getcontext)
   SAVE_VECTOR_UNALIGNED(%v29, 424+0x1D0)
   SAVE_VECTOR_UNALIGNED(%v30, 424+0x1E0)
   SAVE_VECTOR_UNALIGNED(%v31, 424+0x1F0)
+
+Lunw_save_novec:
 
   li      %r3, 0  // return UNW_ESUCCESS
   blr
