@@ -50,8 +50,9 @@ set_source_files_properties(libunwind/src/UnwindRegistersRestore.S libunwind/src
 
 add_circular(unwind FAT PPC PPC_STRICT
 	PPC_SIBLINGS system_kernel system_c system_malloc system_pthread platform system_dyld compiler_rt keymgr macho
-	# unwind tables, as the other slices have (-funwind-tables above): the unwinder steps out of its own frames
-	PPC_OPTIONS -D_LIBUNWIND_IS_NATIVE_ONLY -funwind-tables
+	# unwind tables, as the other slices have (-funwind-tables above): the unwinder steps out of its own frames; and
+	# no C++ exceptions or run-time type information, as the other slices
+	PPC_OPTIONS -D_LIBUNWIND_IS_NATIVE_ONLY -funwind-tables -fno-exceptions -fno-rtti
 	SOURCES
 		${LIBUNWIND_SOURCES}
 	SIBLINGS
