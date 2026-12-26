@@ -25,7 +25,10 @@
 using namespace libunwind;
 
 /// internal object to represent this processes address space
-LocalAddressSpace LocalAddressSpace::sThisAddressSpace;
+// The class is empty, so this is one byte, which can get a zero-fill section of its own at an odd address.
+// Conservative garbage collectors register each image's data sections as roots, rounding the start up and the
+// end down to whole words; such a section rounds to a range that ends before it starts. Keep it word aligned.
+__attribute__((aligned(sizeof(void *)))) LocalAddressSpace LocalAddressSpace::sThisAddressSpace;
 
 _LIBUNWIND_EXPORT unw_addr_space_t unw_local_addr_space =
     (unw_addr_space_t)&LocalAddressSpace::sThisAddressSpace;
